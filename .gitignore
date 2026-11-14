@@ -1,0 +1,6 @@
+# runtime state (flags, state files, materialized keys) must never be committed
+data/
+# local secrets file (created on the stack, never committed)
+.env
+__pycache__/
+*.pyc

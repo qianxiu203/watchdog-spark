@@ -1,0 +1,9 @@
+# watchdog-spark runs on the Python standard library only.
+# No packages are required.
+#
+# OCI API request signing uses the `cryptography` package when it is present,
+# and falls back to the openssl CLI otherwise (openssl ships with essentially
+# every Debian/Ubuntu-based image). If your stack image has no openssl CLI,
+# add one well-known package here to enable OCI checks:
+#
+# cryptography>=42
