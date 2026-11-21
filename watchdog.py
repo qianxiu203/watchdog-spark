@@ -9,8 +9,13 @@ Behaviour preserved from the reference:
     keep stopping instances at their own 4.5 TB thresholds
   - monthly-1st restarts of instances listed in state["stopped_by_watchdog"]
     (legacy state files remain compatible)
-  - healthchecks.io heartbeat after each successful check; <url>/fail plus a
-    TG alert on exception; restart runs never ping
+  - healthchecks.io heartbeat after each successful check; restart runs never
+    ping
+  - since 2026-11-20 the <url>/fail ping + TG alert on a check exception are
+    gated: they fire only after WATCHDOG_FAIL_ALERT_THRESHOLD (default 3,
+    config.py) consecutive failed checks for the account; any successful check
+    resets the count; the count is persisted per account via state.py
+    (<DATA_DIR>/state/failgate-<acct>.json) and survives app restarts
 
 Differences on Spark: cron is replaced by the in-process scheduler; heartbeats
 come from HC_PING_URL_<ACCT> env (never logged); TG comes from TG_BOT_TOKEN.
@@ -41,16 +46,91 @@ def ping_hc(url, fail=False, timeout=10):
         return False
 
 
-def notify_check_failure(cfg, account, error):
-    """/fail heartbeat + TG alert; every failure here only logs, never raises."""
+# ---------------------------------------------------------------------------
+# fail gate (2026-11-20): consecutive-failure counting before the /fail + TG
+# alert. The old behaviour alerted on the very first exception, which flapped
+# healthchecks DOWN and TG-alerted on every transient glitch. Now the count
+# only opens the gate at WATCHDOG_FAIL_ALERT_THRESHOLD (cfg key
+# fail_alert_threshold, default 3 in config.py).
+#
+# One counter per account, persisted through state.py in a per-account file
+# (<DATA_DIR>/state/failgate-<acct>.json) so it survives app restarts.
+# Callers that pass no state file fall back to an in-memory dict, which
+# resets to zero when the process restarts.
+# ---------------------------------------------------------------------------
+
+_MEM_FAIL_COUNTS = {}
+
+
+def _load_fail_count(state_file, account_key):
+    """Current consecutive-failure count (0 when unknown or corrupt)."""
+    if state_file is None:
+        return _MEM_FAIL_COUNTS.get(account_key, 0)
+    st = state_store.load_state(state_file, {"consecutive_failures": 0})
+    n = st.get("consecutive_failures", 0)
+    return n if isinstance(n, int) and n > 0 else 0
+
+
+def _save_fail_count(state_file, account_key, count):
+    if state_file is None:
+        _MEM_FAIL_COUNTS[account_key] = count
+        return
+    state_store.save_state(state_file, {"consecutive_failures": count})
+
+
+def record_check_success(state_file, account_key):
+    """检查成功：连续失败计数清零（闸门复位，下一次失败重新从 1 数）。"""
+    if _load_fail_count(state_file, account_key) != 0:
+        logging.info("fail gate: consecutive-failure count reset for %s",
+                     account_key)
+        _save_fail_count(state_file, account_key, 0)
+
+
+def record_check_failure(cfg, account, error, state_file=None):
+    """检查失败：连续失败计数 +1 并落盘；达到阈值才放行告警。
+
+    计数 < 阈值（cfg["fail_alert_threshold"]，默认 3）时只记日志，不发
+    /fail、不发 TG；计数达到阈值时调用 notify_check_failure 发 <url>/fail +
+    TG（每次失败连击只告警一次），之后的失败继续只记日志，直到某次检查
+    成功把计数清零。/fail 与 TG 告警都只经此函数放行（闸门唯一出口）。
+    """
+    key = account["key"]
+    count = _load_fail_count(state_file, key) + 1
+    _save_fail_count(state_file, key, count)
+    threshold = int(cfg["fail_alert_threshold"])
+    summary = f"{type(error).__name__}: {error}"[:150]
+    if count < threshold:
+        logging.warning("check failed for %s: %s (%d/%d consecutive, below "
+                        "fail-gate threshold %d -- no /fail ping, no TG alert)",
+                        key, summary, count, threshold, threshold)
+        return
+    if count > threshold:
+        # streak continues: the alert already went out for this streak
+        logging.warning("check failed for %s: %s (consecutive %d, fail gate "
+                        "already fired for this streak, staying silent)",
+                        key, summary, count)
+        return
+    logging.error("check failed for %s %d consecutive time(s) -- sending "
+                  "/fail ping + TG alert", key, count)
+    notify_check_failure(cfg, account, error, consecutive=count)
+
+
+def notify_check_failure(cfg, account, error, consecutive=None):
+    """/fail heartbeat + TG alert; every failure here only logs, never raises.
+
+    Called only by record_check_failure (the fail gate) -- there is no other
+    path to <url>/fail or the failure TG alert; this function always sends.
+    """
     hc_url = account.get("hc_ping_url")
     if hc_url:
         ping_hc(hc_url, fail=True)
     summary = f"{type(error).__name__}: {error}"[:200]
+    streak = "" if consecutive is None else f"连续失败：{consecutive} 次\n"
     msg = (
         f"🚨 看门狗检查失败\n"
         f"账号：甲骨文{account['display_name']}\n"
         f"异常：{summary}\n"
+        + streak +
         f"请检查 Spark（UPPcoder）看门狗。"
     )
     try:
@@ -141,15 +221,23 @@ def restart_due(now, restart_after_min, last_done_month):
     return now >= deadline
 
 
-def run_oci_check(cfg, client, account, hc_ping=True):
-    """One scheduled OCI check for one account; heartbeat + failure alert."""
+def run_oci_check(cfg, client, account, hc_ping=True, fail_state_file=None):
+    """One scheduled OCI check for one account; heartbeat + gated failure alert.
+
+    fail_state_file: where the per-account consecutive-failure count is
+    persisted (e.g. <state>/failgate-<acct>.json via state.py, so the count
+    survives app restarts); None counts in memory only, which resets on
+    restart. Success resets the count; a failure is only alerted when the
+    count reaches cfg["fail_alert_threshold"] (see record_check_failure).
+    """
     started = datetime.now(timezone.utc)
     try:
         check_mode(cfg, client, account)
     except Exception as e:
         logging.exception("watchdog check failed for %s: %s", account["key"], e)
-        notify_check_failure(cfg, account, e)
+        record_check_failure(cfg, account, e, fail_state_file)
         return
+    record_check_success(fail_state_file, account["key"])
     logging.info("check finished for %s in %.1fs",
                  account["key"], (datetime.now(timezone.utc) - started).total_seconds())
     if hc_ping and account.get("hc_ping_url"):

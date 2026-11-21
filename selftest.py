@@ -2,7 +2,7 @@
 """Offline self-tests (no real secrets, no third-party calls, stdlib only).
 
 Run: python3 selftest.py
-Exits 0 when all checks pass, 1 otherwise. Each check is numbered T01..T13;
+Exits 0 when all checks pass, 1 otherwise. Each check is numbered T01..T15;
 results print as PASS/FAIL lines for the delivery report.
 
 Network-touching behaviour (Telegram 401 backoff, /signal auth, scheduler
@@ -392,6 +392,107 @@ def t13_scrubber():
     log.removeHandler(h)
 
 
+# ------------------------------------------------------------ T14 fail gate
+def t14_fail_gate():
+    """连续失败闸门（全 mock，不触真实 OCI/TG/healthchecks）：
+    低于阈值静默、第 3 次发 /fail + TG（每次连击一次）、成功清零、
+    计数经 state.py 落盘可在重启（重新读文件）后继续计数。"""
+    hits = []   # healthchecks GET paths seen
+    sent = []   # TG alert texts
+
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            hits.append(self.path)
+            self.send_response(200)
+            self.send_header("Content-Length", "2")
+            self.end_headers()
+            self.wfile.write(b"ok")
+
+        def log_message(self, *_a):
+            pass
+
+    class FakeClient:
+        def __init__(self, fail):
+            self.fail = fail
+
+        def get_monthly_vcn_gb(self):
+            if self.fail:
+                raise RuntimeError("stub-vcn-error")
+            return 100.0
+
+    srv = HTTPServer(("127.0.0.1", 0), H)
+    port = srv.server_address[1]
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    orig_send = watchdog.tg_client.send_plain
+    watchdog.tg_client.send_plain = lambda token, chat_id, text: sent.append(text) or True
+    cfg = {"tg_bot_token": "stub-token", "alert_chat_id": 1,
+           "watchdog_threshold_gb": 9216.0, "fail_alert_threshold": 3}
+    account = {"key": "stub", "display_name": "斯达布",
+               "hc_ping_url": f"http://127.0.0.1:{port}/hc-stub-uuid"}
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            sf = Path(tmp) / "failgate-stub.json"
+
+            def check_once(fail):
+                watchdog.run_oci_check(cfg, FakeClient(fail), account,
+                                       hc_ping=True, fail_state_file=sf)
+
+            check_once(True)    # 失败 1 次
+            check_once(True)    # 失败 2 次
+            expect(sent == [], "1-2 consecutive failures must stay silent")
+            expect(hits == [], "no /fail ping below threshold")
+            expect(state_store.load_state(sf, {})["consecutive_failures"] == 2,
+                   "counter persisted at 2")
+            check_once(True)    # 第 3 次失败 -> 闸门打开
+            expect(len(sent) == 1, "3rd failure must alert exactly once")
+            expect("看门狗检查失败" in sent[0], "alert text preserved")
+            expect("连续失败：3 次" in sent[0], "streak length noted in alert")
+            expect(hits == ["/hc-stub-uuid/fail"], "/fail ping on 3rd failure")
+            check_once(True)    # 第 4 次，同一连击 -> 不重复告警
+            expect(len(sent) == 1 and hits == ["/hc-stub-uuid/fail"],
+                   "no repeated alert within one streak")
+            check_once(False)   # 成功 -> 计数清零 + 正常心跳
+            expect(hits == ["/hc-stub-uuid/fail", "/hc-stub-uuid"],
+                   "success sends the plain heartbeat")
+            expect(state_store.load_state(sf, {})["consecutive_failures"] == 0,
+                   "success resets the persisted counter")
+            check_once(True)    # 新一轮失败 -> 从 1 重新数，仍静默
+            expect(len(sent) == 1 and hits[-1] == "/hc-stub-uuid",
+                   "new streak below threshold stays silent")
+            expect(state_store.load_state(sf, {})["consecutive_failures"] == 1,
+                   "new streak counts from 1")
+            # 重启韧性：磁盘上已计数 2（模拟重启后重新读文件），再失败 1 次
+            # 即达到阈值
+            state_store.save_state(sf, {"consecutive_failures": 2})
+            check_once(True)
+            expect(len(sent) == 2 and hits[-1] == "/hc-stub-uuid/fail",
+                   "persisted count survives restart and opens the gate")
+            expect("连续失败：3 次" in sent[1],
+                   "streak length counted across restart")
+    finally:
+        watchdog.tg_client.send_plain = orig_send
+        srv.shutdown()
+
+
+# --------------------------------------------------- T15 fail-gate threshold
+def t15_fail_gate_config():
+    """阈值经 config.py 可配（WATCHDOG_FAIL_ALERT_THRESHOLD），默认 3。"""
+    env = {"TG_BOT_TOKEN": "stub-token",
+           "SIGNAL_SHARED_SECRET": "stub-secret-0123456789"}
+    cfg = config.build(env=dict(env))
+    expect(cfg["fail_alert_threshold"] == 3, "default fail-gate threshold is 3")
+    cfg5 = config.build(env=dict(env, WATCHDOG_FAIL_ALERT_THRESHOLD="5"))
+    expect(cfg5["fail_alert_threshold"] == 5, "env override accepted")
+    for bad in ("0", "-1", "x"):
+        try:
+            config.build(env=dict(env, WATCHDOG_FAIL_ALERT_THRESHOLD=bad))
+            raise AssertionError(f"threshold {bad!r} must fail")
+        except config.ConfigError as e:
+            expect("WATCHDOG_FAIL_ALERT_THRESHOLD" in str(e),
+                   f"error names the var: {e}")
+
+
 def run():
     print(f"selftest start {datetime.now(timezone.utc).isoformat()}")
     checks = [
@@ -408,6 +509,8 @@ def run():
         ("T11", "config validation (required, partial, bad PORT)", t11_config_build),
         ("T12", ".env loader (no override, perms)", t12_dotenv),
         ("T13", "log secret scrubber", t13_scrubber),
+        ("T14", "fail gate: silent below threshold, /fail+TG at 3, success resets, count persists", t14_fail_gate),
+        ("T15", "fail-gate threshold config (default 3, env override, validation)", t15_fail_gate_config),
     ]
     failed = 0
     for tid, name, fn in checks:

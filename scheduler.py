@@ -11,7 +11,8 @@ Jobs, with the cadence of the reference crontabs:
 Tick loop runs every SCHED_TICK_SECONDS (default 20); each due job runs in its
 own thread so a slow job never blocks the tick or the other jobs. A job that
 is still running is skipped (logged) rather than overlapped. All job state is
-kept in memory plus one small state file for the monthly markers.
+kept in memory plus small state files: the monthly restart markers and the
+per-account fail-gate consecutive-failure counters (watchdog.record_check_*).
 """
 
 import logging
@@ -112,9 +113,11 @@ class Scheduler(threading.Thread):
     def _check_oci_fn(self, acct_key):
         acct = self.cfg["oci_accounts"][acct_key]
         client = self.oci_clients[acct_key]
+        fail_state_file = self.paths["state"] / f"failgate-{acct_key}.json"
 
         def fn():
-            watchdog.run_oci_check(self.cfg, client, acct, hc_ping=True)
+            watchdog.run_oci_check(self.cfg, client, acct, hc_ping=True,
+                                   fail_state_file=fail_state_file)
         return fn
 
     def _restart_fn(self, acct_key):

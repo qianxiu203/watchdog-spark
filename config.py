@@ -22,6 +22,10 @@ Env vars (names only -- values never logged):
   OCI_<ACCT>_PRIVATE_KEY_PASSPHRASE  optional
   WATCHDOG_THRESHOLD_GB      per-account monthly usage log threshold (GB),
                              default 9216 (9 TB, as in the reference watchdog)
+  WATCHDOG_FAIL_ALERT_THRESHOLD  consecutive failed checks required before the
+                             fail gate sends <url>/fail + the TG alert,
+                             default 3; any successful check resets the count
+                             (counter persisted under DATA_DIR/state)
   HC_PING_URL_<ACCT>         healthchecks.io heartbeat URL, optional
   ALIYUN_ACCESS_KEY_ID / ALIYUN_ACCESS_KEY_SECRET  optional, enables /aliusage
   ALIYUN_REGION              default cn-hongkong
@@ -267,6 +271,7 @@ def build(env=None):
         cfg["oci_accounts"][acct] = acct_cfg
 
     cfg["watchdog_threshold_gb"] = _num("WATCHDOG_THRESHOLD_GB", 9216.0, 1, float)
+    cfg["fail_alert_threshold"] = _num("WATCHDOG_FAIL_ALERT_THRESHOLD", 3, 1)
 
     # --- Aliyun (optional, enables /aliusage) ---
     ali_id = _env_get(env, "ALIYUN_ACCESS_KEY_ID")
