@@ -59,7 +59,7 @@ def expect(cond, message="condition failed"):
 # ---------------------------------------------------------------- T01 signals
 def t01_signal_messages():
     msgs = signals_mod.SIGNAL_MESSAGES
-    expect(len(msgs) == 24, f"expected 24 fixed texts, got {len(msgs)}")
+    expect(len(msgs) == 21, f"expected 21 fixed texts, got {len(msgs)}")
     expect("160GB" in msgs["cdt-warn"], "cdt warn must mention 160GB")
     expect("180GB" in msgs["cdt-critical"], "cdt critical must mention 180GB")
     for h in ("ash01", "ash02", "tok01", "tok02", "sg01", "sg02"):
@@ -67,9 +67,6 @@ def t01_signal_messages():
         expect("4.5TB" in msgs[f"{h}-critical"], f"{h} critical must mention 4.5TB")
         expect("账号共享 10TB，本机临界 4.5TB" in msgs[f"{h}-warn"],
                f"{h} warn must carry the oracle suffix")
-    expect("2TB" in msgs["rak01-warn"], "rak01 warn must mention 2TB")
-    expect("2.8TB" in msgs["rak01-critical"], "rak01 critical must mention 2.8TB")
-    expect("停止节点服务" in msgs["rak01-critical"], "rak01 critical action text")
 
 
 # ------------------------------------------------------------- T02 vnstat parse
@@ -120,7 +117,7 @@ def t04_rich_formats():
     results["tok01"] = {"gb": None, "error": "timeout"}
     all_txt = bot_mod.format_vnstat_all(results, now=datetime(2026, 11, 20))
     expect("东京-01：查询超时/失败" in all_txt, "failed host marked")
-    expect("🟢 7 台 | 🟡 0 台 | 🔴 0 台" in all_txt, "summary counts")
+    expect("🟢 6 台 | 🟡 0 台 | 🔴 0 台" in all_txt, "summary counts")
 
 
 # ------------------------------------------------------------ T05 aliyun sign
@@ -249,11 +246,11 @@ def t09_heartbeat():
 def t10_signal_store():
     with tempfile.TemporaryDirectory() as tmp:
         store = signals_mod.SignalStore(Path(tmp) / "signals")
-        expect(store.queue("rak01", "critical") == "queued", "first queue")
-        expect(store.queue("rak01", "critical") == "already_pending",
+        expect(store.queue("sg01", "critical") == "queued", "first queue")
+        expect(store.queue("sg01", "critical") == "already_pending",
                "duplicate queue")
-        expect(store.pending() == ["rak01-critical"], "pending list")
-        for bad in (("nope", "warn"), ("rak01", "info"), ("", "warn")):
+        expect(store.pending() == ["sg01-critical"], "pending list")
+        for bad in (("nope", "warn"), ("sg01", "info"), ("", "warn")):
             try:
                 store.queue(*bad)
                 raise AssertionError(f"queue({bad}) should raise")
@@ -496,7 +493,7 @@ def t15_fail_gate_config():
 def run():
     print(f"selftest start {datetime.now(timezone.utc).isoformat()}")
     checks = [
-        ("T01", "signal message map (24 texts, thresholds)", t01_signal_messages),
+        ("T01", "signal message map (21 texts, thresholds)", t01_signal_messages),
         ("T02", "vnstat month parse + interface selection", t02_vnstat_parse),
         ("T03", "emoji/bar boundaries (4TB/4.5TB)", t03_format_basics),
         ("T04", "rich HTML formats (single + all)", t04_rich_formats),

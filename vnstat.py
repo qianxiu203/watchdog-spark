@@ -86,19 +86,8 @@ VNSTAT_HOSTS = {
         "threshold_gb": 4608.0,
         "warn_gb": 4096.0,
     },
-    "rak01": {
-        "display_name": "RAKsmart 硅谷",
-        "flag": "\U0001f1fa\U0001f1f8",
-        "ssh_target": "root@198.2.236.2",
-        "interface": "ens7",
-        "ssh_port": 58967,
-        "account_limit_gb": 3072.0,
-        "threshold_gb": 2867.0,
-        "warn_gb": 2048.0,
-        "action": "停节点服务",
-    },
 }
-VNSTAT_HOST_ORDER = ["cdt", "ash01", "ash02", "tok01", "tok02", "sg01", "sg02", "rak01"]
+VNSTAT_HOST_ORDER = ["cdt", "ash01", "ash02", "tok01", "tok02", "sg01", "sg02"]
 
 SSH_TIMEOUT = 30
 
