@@ -78,9 +78,9 @@ def t02_vnstat_parse():
         {"name": "ens3", "traffic": {"month": [month_entry]}},
     ]}
     gb = vnstat_mod.parse_vnstat_month_gb(payload, now=now, interface="ens3")
-    expect(abs(gb - 4.0) < 1e-9, f"ens3 month total should be 4.0 GB, got {gb}")
+    expect(abs(gb - 3.0) < 1e-9, f"ens3 month tx should be 3.0 GB, got {gb}")
     gb0 = vnstat_mod.parse_vnstat_month_gb(payload, now=now)
-    expect(abs(gb0 - 4.0) < 1e-9, "no interface -> interfaces[0]")
+    expect(abs(gb0 - 3.0) < 1e-9, "no interface -> interfaces[0]")
     expect(vnstat_mod.parse_vnstat_month_gb(payload, now=now, interface="ens9") == 0.0,
            "missing interface -> 0.0")
     expect(vnstat_mod.parse_vnstat_month_gb({"nonsense": 1}, now=now) == 0.0,

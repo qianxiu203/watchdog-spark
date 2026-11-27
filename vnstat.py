@@ -93,7 +93,7 @@ SSH_TIMEOUT = 30
 
 
 def parse_vnstat_month_gb(payload, now=None, interface=None):
-    """从 vnstat --json 输出解析当月 RX+TX 总和（GB）。纯函数，可单测。
+    """从 vnstat --json 输出解析当月出站 TX（GB）。纯函数，可单测。
     interface 有值时按 name 精确匹配网口（甲骨文物理网口 ens3；interfaces[0]
     经常是 docker0/docker 网桥），找不到该网口返回 0.0；没值时用 interfaces[0]。
     非法 payload / 找不到当月条目都返回 0.0。（逐字取自参考实现）"""
@@ -116,9 +116,8 @@ def parse_vnstat_month_gb(payload, now=None, interface=None):
         for entry in month:
             date = entry.get("date") or {}
             if date.get("year") == now.year and date.get("month") == now.month:
-                rx = float(entry.get("rx") or 0)
                 tx = float(entry.get("tx") or 0)
-                return (rx + tx) / 1024**3
+                return tx / 1024**3
     except (KeyError, IndexError, TypeError, ValueError):
         return 0.0
     return 0.0
@@ -162,7 +161,7 @@ class VnstatKeys:
 
 def query_vnstat(host_key, key_path, timeout=SSH_TIMEOUT):
     """SSH 到目标机拉 vnstat --json（不传远程命令，authorized_keys forced command
-    限制），返回当月 RX+TX 总和（GB）。逐字取自参考实现的执行与解析逻辑。"""
+    限制），返回当月出站 TX（GB）。逐字取自参考实现的执行与解析逻辑。"""
     host = VNSTAT_HOSTS[host_key]
     cmd = ["ssh", "-i", key_path,
            "-o", "BatchMode=yes",
