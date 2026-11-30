@@ -98,7 +98,10 @@ def format_vnstat_usage(host_key, gb, now=None):
     bar = format_bar(gb, pct_base)
     esc_name = html_escape(name)
     if "interface" in host:
-        if host.get("account_limit_gb") == 10240.0:
+        if host.get("account_limit_gb") == 10240.0 and thr == 9216.0:
+            total_label = "账号 10TB（本机临界 9TB）"
+            extra_line = "账号 10TB：本账号单机，本机 9TB 关机留 1TB 余量"
+        elif host.get("account_limit_gb") == 10240.0:
             total_label = "账号共享 10TB（本机临界 4.5TB）"
             extra_line = "账号共享 10TB：一个账号 2 台机器，两台合计不超 9TB"
         else:
@@ -147,7 +150,9 @@ def format_vnstat_all(results, now=None):
             thr = float(host["threshold_gb"])
             pct_base = thr
             pct = gb / thr * 100 if thr else 0
-            if host.get("account_limit_gb") == 10240.0:
+            if host.get("account_limit_gb") == 10240.0 and thr == 9216.0:
+                total_label = "账号 10TB（本机临界 9TB）"
+            elif host.get("account_limit_gb") == 10240.0:
                 total_label = "账号共享 10TB（本机临界 4.5TB）"
             else:
                 total_label = f"月 {host['account_limit_gb']/1024:.0f}TB（临界 {thr/1024:.1f}TB）"
@@ -169,7 +174,7 @@ def format_vnstat_all(results, now=None):
     lines.append("")
     lines.append(f"🟢 {counts['green']} 台 | 🟡 {counts['yellow']} 台 | 🔴 {counts['red']} 台")
     lines.append("")
-    lines.append("甲骨文每台临界 4.5TB（账号共享 10TB，两台合计不超 9TB），超临界自动关机")
+    lines.append("甲骨文临界：阿什本每台 4.5TB（账号共享 10TB，两台合计不超 9TB）；东京-02/新加坡-01 每台 9TB（账号 10TB 单机），超临界自动关机")
     for key in VNSTAT_HOST_ORDER:
         host = VNSTAT_HOSTS[key]
         if host.get("action"):

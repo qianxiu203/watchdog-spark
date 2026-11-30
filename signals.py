@@ -30,9 +30,14 @@ HOST_NAMES = {
 ORACLE_HOSTS = ("ash01", "ash02", "tok02", "sg01")
 WARN_GB_CDT = 160    # cdt 预警阈值
 CRIT_GB_CDT = 180    # cdt 关机阈值
-WARN_GB_ORACLE = "4TB"      # 甲骨文预警阈值（本机临界 4.5TB 的预警档）
-CRIT_GB_ORACLE = "4.5TB"    # 甲骨文关机阈值
-ORACLE_SUFFIX = "（账号共享 10TB，本机临界 4.5TB）"
+ORACLE_THRESHOLDS = {
+    # 阿什本账号仍有 2 台：每台 4TB 预警 / 4.5TB 关机，合计不超 9TB
+    "ash01": ("4TB", "4.5TB", "（账号共享 10TB，本机临界 4.5TB）"),
+    "ash02": ("4TB", "4.5TB", "（账号共享 10TB，本机临界 4.5TB）"),
+    # 东京/新加坡账号现各剩 1 台：单机 8TB 预警 / 9TB 关机，账号额度 10TB 留 1TB 余量
+    "tok02": ("8TB", "9TB", "（账号 10TB，本机临界 9TB）"),
+    "sg01": ("8TB", "9TB", "（账号 10TB，本机临界 9TB）"),
+}
 
 LEVELS = ("warn", "critical", "test")
 
@@ -47,14 +52,15 @@ def _build_signal_messages():
                                 "正在关机断流量。")
     for host in ORACLE_HOSTS:
         name = HOST_NAMES[host]
+        warn_gb, crit_gb, suffix = ORACLE_THRESHOLDS[host]
         messages[f"{host}-test"] = f"🧪 信号通道测试：{name} 看门狗信号通道正常"
         messages[f"{host}-warn"] = (
-            f"⚠️ {name} 当月流量（vnstat 内部统计）已达 {WARN_GB_ORACLE}，"
-            f"接近 {CRIT_GB_ORACLE} 关机阈值，请留意。{ORACLE_SUFFIX}"
+            f"⚠️ {name} 当月流量（vnstat 内部统计）已达 {warn_gb}，"
+            f"接近 {crit_gb} 关机阈值，请留意。{suffix}"
         )
         messages[f"{host}-critical"] = (
-            f"🚨 {name} 当月流量（vnstat 内部统计）已达 {CRIT_GB_ORACLE}，"
-            f"正在关机断流量。{ORACLE_SUFFIX}"
+            f"🚨 {name} 当月流量（vnstat 内部统计）已达 {crit_gb}，"
+            f"正在关机断流量。{suffix}"
         )
     return messages
 

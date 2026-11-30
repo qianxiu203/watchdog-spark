@@ -62,11 +62,16 @@ def t01_signal_messages():
     expect(len(msgs) == 15, f"expected 15 fixed texts, got {len(msgs)}")
     expect("160GB" in msgs["cdt-warn"], "cdt warn must mention 160GB")
     expect("180GB" in msgs["cdt-critical"], "cdt critical must mention 180GB")
-    for h in ("ash01", "ash02", "tok02", "sg01"):
+    for h in ("ash01", "ash02"):
         expect("4TB" in msgs[f"{h}-warn"], f"{h} warn must mention 4TB")
         expect("4.5TB" in msgs[f"{h}-critical"], f"{h} critical must mention 4.5TB")
         expect("账号共享 10TB，本机临界 4.5TB" in msgs[f"{h}-warn"],
-               f"{h} warn must carry the oracle suffix")
+               f"{h} warn must carry the shared-account suffix")
+    for h in ("tok02", "sg01"):
+        expect("8TB" in msgs[f"{h}-warn"], f"{h} warn must mention 8TB")
+        expect("9TB" in msgs[f"{h}-critical"], f"{h} critical must mention 9TB")
+        expect("账号 10TB，本机临界 9TB" in msgs[f"{h}-warn"],
+               f"{h} warn must carry the single-account suffix")
 
 
 # ------------------------------------------------------------- T02 vnstat parse
@@ -108,8 +113,10 @@ def t04_rich_formats():
     import bot as bot_mod
     now = datetime(2026, 11, 20, tzinfo=timezone(timedelta(hours=8)))
     txt = bot_mod.format_vnstat_usage("ash01", 1000.0, now=now)
-    expect("账号共享 10TB（本机临界 4.5TB）" in txt, "oracle single reply label")
+    expect("账号共享 10TB（本机临界 4.5TB）" in txt, "oracle shared reply label")
     expect("<code>1000.00 GB</code>" in txt, "gb in code tag")
+    sg_txt = bot_mod.format_vnstat_usage("sg01", 1000.0, now=now)
+    expect("账号 10TB（本机临界 9TB）" in sg_txt, "oracle single-account reply label")
     cdt = bot_mod.format_vnstat_usage("cdt", 50.0, now=now)
     expect("<code>200 GB</code>" in cdt, "cdt limit label")
     expect("<code>200 GB</code>" in cdt, "cdt limit label")

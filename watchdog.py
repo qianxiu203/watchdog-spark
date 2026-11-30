@@ -151,7 +151,7 @@ def check_mode(cfg, client, account):
         return
     logging.warning(
         "Usage %.2f GB OVER threshold %.2f GB (%.1f%%)，但外部按流量停机已关闭"
-        "（2026-11-11 起由内部 vnstat 看门狗接管，每台 4.5TB 关机），本次不停机。",
+        "（2026-11-11 起由内部 vnstat 看门狗接管，按各账号机器数分档关机），本次不停机。",
         usage_gb, threshold, usage_gb / threshold * 100,
     )
 

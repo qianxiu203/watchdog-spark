@@ -56,8 +56,8 @@ VNSTAT_HOSTS = {
         "ssh_target": "ubuntu@168.110.37.160",
         "interface": "ens3",
         "account_limit_gb": 10240.0,
-        "threshold_gb": 4608.0,
-        "warn_gb": 4096.0,
+        "threshold_gb": 9216.0,
+        "warn_gb": 8192.0,
     },
     "sg01": {
         "display_name": "新加坡-01",
@@ -65,8 +65,8 @@ VNSTAT_HOSTS = {
         "ssh_target": "root@168.107.95.222",
         "interface": "ens3",
         "account_limit_gb": 10240.0,
-        "threshold_gb": 4608.0,
-        "warn_gb": 4096.0,
+        "threshold_gb": 9216.0,
+        "warn_gb": 8192.0,
     },
 }
 VNSTAT_HOST_ORDER = ["cdt", "ash01", "ash02", "tok02", "sg01"]
