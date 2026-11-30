@@ -52,7 +52,7 @@ VNSTAT_HOSTS = {
     },
     "tok02": {
         "display_name": "东京-02",
-        "flag": "\U0001f1fa\U0001f1f8",
+        "flag": "\U0001f1ef\U0001f1f5",
         "ssh_target": "ubuntu@168.110.37.160",
         "interface": "ens3",
         "account_limit_gb": 10240.0,
