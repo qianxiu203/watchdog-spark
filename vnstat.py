@@ -50,15 +50,6 @@ VNSTAT_HOSTS = {
         "threshold_gb": 4608.0,
         "warn_gb": 4096.0,
     },
-    "tok01": {
-        "display_name": "东京-01",
-        "flag": "\U0001f1ef\U0001f1f5",
-        "ssh_target": "root@138.3.218.220",
-        "interface": "ens3",
-        "account_limit_gb": 10240.0,
-        "threshold_gb": 4608.0,
-        "warn_gb": 4096.0,
-    },
     "tok02": {
         "display_name": "东京-02",
         "flag": "\U0001f1fa\U0001f1f8",
@@ -77,17 +68,8 @@ VNSTAT_HOSTS = {
         "threshold_gb": 4608.0,
         "warn_gb": 4096.0,
     },
-    "sg02": {
-        "display_name": "新加坡-02",
-        "flag": "\U0001f1f8\U0001f1ec",
-        "ssh_target": "root@140.245.124.221",
-        "interface": "ens3",
-        "account_limit_gb": 10240.0,
-        "threshold_gb": 4608.0,
-        "warn_gb": 4096.0,
-    },
 }
-VNSTAT_HOST_ORDER = ["cdt", "ash01", "ash02", "tok01", "tok02", "sg01", "sg02"]
+VNSTAT_HOST_ORDER = ["cdt", "ash01", "ash02", "tok02", "sg01"]
 
 SSH_TIMEOUT = 30
 

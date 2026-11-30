@@ -8,7 +8,7 @@ flag dir every 5 minutes and sends the fixed text to the alert chat; the flag
 is deleted on success and kept on failure for the next round (identical
 semantics to the reference).
 
-21 fixed texts (7 hosts x warn/critical/test) are copied verbatim from the
+15 fixed texts (5 hosts x warn/critical/test) are copied verbatim from the
 reference signal-poller.py so messages do not change.
 """
 
@@ -24,12 +24,10 @@ HOST_NAMES = {
     "cdt": "CDT",
     "ash01": "阿什本-01",
     "ash02": "阿什本-02",
-    "tok01": "东京-01",
     "tok02": "东京-02",
     "sg01": "新加坡-01",
-    "sg02": "新加坡-02",
 }
-ORACLE_HOSTS = ("ash01", "ash02", "tok01", "tok02", "sg01", "sg02")
+ORACLE_HOSTS = ("ash01", "ash02", "tok02", "sg01")
 WARN_GB_CDT = 160    # cdt 预警阈值
 CRIT_GB_CDT = 180    # cdt 关机阈值
 WARN_GB_ORACLE = "4TB"      # 甲骨文预警阈值（本机临界 4.5TB 的预警档）
@@ -40,7 +38,7 @@ LEVELS = ("warn", "critical", "test")
 
 
 def _build_signal_messages():
-    """7 台 × 3 级共 21 条固定文案（与参考实现逐字一致）。"""
+    """5 台 × 3 级共 15 条固定文案（与参考实现逐字一致）。"""
     messages = {}
     messages["cdt-test"] = "🧪 信号通道测试：CDT 看门狗信号通道正常"
     messages["cdt-warn"] = ("⚠️ 阿里云香港 CDT 当月流量（vnstat 内部统计）已达 160GB，"

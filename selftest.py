@@ -59,10 +59,10 @@ def expect(cond, message="condition failed"):
 # ---------------------------------------------------------------- T01 signals
 def t01_signal_messages():
     msgs = signals_mod.SIGNAL_MESSAGES
-    expect(len(msgs) == 21, f"expected 21 fixed texts, got {len(msgs)}")
+    expect(len(msgs) == 15, f"expected 15 fixed texts, got {len(msgs)}")
     expect("160GB" in msgs["cdt-warn"], "cdt warn must mention 160GB")
     expect("180GB" in msgs["cdt-critical"], "cdt critical must mention 180GB")
-    for h in ("ash01", "ash02", "tok01", "tok02", "sg01", "sg02"):
+    for h in ("ash01", "ash02", "tok02", "sg01"):
         expect("4TB" in msgs[f"{h}-warn"], f"{h} warn must mention 4TB")
         expect("4.5TB" in msgs[f"{h}-critical"], f"{h} critical must mention 4.5TB")
         expect("账号共享 10TB，本机临界 4.5TB" in msgs[f"{h}-warn"],
@@ -114,10 +114,10 @@ def t04_rich_formats():
     expect("<code>200 GB</code>" in cdt, "cdt limit label")
     expect("<code>200 GB</code>" in cdt, "cdt limit label")
     results = {k: {"gb": 100.0, "error": None} for k in vnstat_mod.VNSTAT_HOST_ORDER}
-    results["tok01"] = {"gb": None, "error": "timeout"}
+    results["ash02"] = {"gb": None, "error": "timeout"}
     all_txt = bot_mod.format_vnstat_all(results, now=datetime(2026, 11, 20))
-    expect("东京-01：查询超时/失败" in all_txt, "failed host marked")
-    expect("🟢 6 台 | 🟡 0 台 | 🔴 0 台" in all_txt, "summary counts")
+    expect("阿什本-02：查询超时/失败" in all_txt, "failed host marked")
+    expect("🟢 4 台 | 🟡 0 台 | 🔴 0 台" in all_txt, "summary counts")
 
 
 # ------------------------------------------------------------ T05 aliyun sign
@@ -493,7 +493,7 @@ def t15_fail_gate_config():
 def run():
     print(f"selftest start {datetime.now(timezone.utc).isoformat()}")
     checks = [
-        ("T01", "signal message map (21 texts, thresholds)", t01_signal_messages),
+        ("T01", "signal message map (15 texts, thresholds)", t01_signal_messages),
         ("T02", "vnstat month parse + interface selection", t02_vnstat_parse),
         ("T03", "emoji/bar boundaries (4TB/4.5TB)", t03_format_basics),
         ("T04", "rich HTML formats (single + all)", t04_rich_formats),

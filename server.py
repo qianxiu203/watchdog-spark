@@ -135,7 +135,7 @@ class RequestHandler(BaseHTTPRequestHandler):
             logging.warning("POST /signal rejected: %s", e)
             self._reply_json(400, {"error": str(e),
                                    "hint": "host in "
-                                           "cdt,ash01,ash02,tok01,tok02,sg01,sg02; "
+                                           "cdt,ash01,ash02,tok02,sg01; "
                                            "level in warn,critical,test"})
             return
         pending = self.server.components["signals"].pending()
